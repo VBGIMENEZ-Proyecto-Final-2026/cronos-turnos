@@ -21,8 +21,9 @@ import java.time.Clock;
 @EnableConfigurationProperties({AtlasProperties.class, CatedraProperties.class, AvailabilityProperties.class})
 class AvailabilityConfig {
 
+    /** Un solo cliente de atlas: es el {@code CatalogClient} de la disponibilidad y el {@code CatalogSearchClient} del catálogo. */
     @Bean
-    CatalogClient catalogClient(AtlasProperties atlas) {
+    AtlasCatalogClient catalogClient(AtlasProperties atlas) {
         return new AtlasCatalogClient(
                 HttpClientSupport.restClient(atlas.baseUrl(), atlas.connectTimeout(), atlas.readTimeout()).build(),
                 HttpClientSupport.retry(atlas.maxRetries(), RestFailures::isTransient));

@@ -5,7 +5,8 @@
 #
 #   1. registrarse en cronos y repetir el registro      4. consultar su cuenta en cronos
 #   2. iniciar sesión (mal y bien) y mirar el token     5. usar el MISMO token en atlas (categorías, profesionales)
-#   3. qué ve el cliente sin permiso o con un mal token 6. pedirle a cronos los turnos libres de un profesional
+#   3. qué ve el cliente sin permiso o con un mal token 6. elegir especialidad → médico → turnos libres, hablando
+#                                                          solo con cronos (cronos le pide el catálogo a atlas)
 #
 # Requisitos: cronos en :8081 y atlas en :8080 (con la clave pública del mismo par), curl, jq, openssl y python3.
 #
@@ -147,9 +148,18 @@ fi
 pedir POST "$CRONOS_URL/api/authenticate" -H "$J" -H "Authorization: Bearer ${ALT}" -d "{\"username\":\"$LOGIN\",\"password\":\"$CLAVE\"}"
 esperar "iniciar sesión mandando un token roto en el encabezado" 200
 
-titulo "6. El cliente le pide a cronos los turnos libres de un profesional (horarios de atlas menos ocupaciones de la cátedra)"
-pedir GET "$ATLAS_URL/api/professionals?available=true&size=1" "${AUTH[@]}"
-PID=$(printf '%s' "$BODY" | jq -r '.content[0].id')
+titulo "6. El paciente elige especialidad → médico → turnos libres, hablando SOLO con cronos"
+pedir GET "$CRONOS_URL/api/specialties" "${AUTH[@]}"; esperar "GET cronos /api/specialties" 200
+ESP=$(printf '%s' "$BODY" | jq -r '.[0].id')
+printf '%s' "$BODY" | jq -r '"     → \(length) especialidades; elige la primera: \(.[0].name) (id \(.[0].id))"' 2>/dev/null
+pedir GET "$CRONOS_URL/api/specialties/$ESP/professionals" "${AUTH[@]}"; esperar "GET cronos médicos de la especialidad $ESP" 200
+PID=$(printf '%s' "$BODY" | jq -r '.items[0].id')
+printf '%s' "$BODY" | jq -r '"     → \(.totalItems) médicos habilitados; elige: \(.items[0].firstName) \(.items[0].lastName) (id \(.items[0].id))"' 2>/dev/null
+pedir GET "$CRONOS_URL/api/specialties/99999999/professionals" "${AUTH[@]}"
+[ "$(printf '%s' "$BODY" | jq -r '.totalItems' 2>/dev/null)" = "0" ] || STATUS="$STATUS-con-datos"
+esperar "médicos de una especialidad que no existe (lista vacía)" 200
+pedir GET "$CRONOS_URL/api/specialties/$ESP/professionals?size=0" "${AUTH[@]}"; esperar "médicos con un tamaño de página inválido" 400 VALIDATION_ERROR
+pedir GET "$CRONOS_URL/api/specialties"; esperar "especialidades sin token" 401 NO_AUTENTICADO
 DESDE=$(date +%F); HASTA=$(date -d '+13 days' +%F)
 DISP="$CRONOS_URL/api/professionals/$PID/availability"
 pedir GET "$DISP?from=$DESDE&to=$HASTA" "${AUTH[@]}"; esperar "GET cronos disponibilidad del profesional $PID (14 días)" 200

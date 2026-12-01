@@ -132,6 +132,28 @@ Las pruebas no usan ninguna clave guardada: generan una al vuelo.
 - **Mínimo de 4 caracteres:** es el de la cátedra y es débil.
 - **Contraseñas de más de 72 bytes:** BCrypt no las admite, así que se prehashean con SHA-256 antes de BCrypt; el hash guardado sigue siendo un BCrypt estándar.
 
+## Catálogo para el paciente: especialidades y médicos
+
+El cliente habla **solo con cronos**: primero elige la especialidad, después el médico y después mira la disponibilidad. Cronos le pide las dos listas a **atlas** reenviando el JWT del usuario (ADR 0004); atlas responde con su copia sincronizada de la cátedra. Cronos no guarda nada del catálogo.
+
+```bash
+# 1. Especialidades habilitadas
+curl -s localhost:8081/api/specialties -H "Authorization: Bearer $TOKEN"
+# [{"id":101,"name":"Cardiologia"},{"id":103,"name":"Clinica medica"}, ...]
+
+# 2. Médicos habilitados de una especialidad (paginado; filtro opcional ?name=)
+curl -s "localhost:8081/api/specialties/101/professionals?page=0&size=20" -H "Authorization: Bearer $TOKEN"
+# {"items":[{"id":202,"firstName":"Martin","lastName":"Rivas"}, ...],"page":0,"size":20,"totalItems":2,"totalPages":1}
+
+# 3. Disponibilidad del médico elegido (ver la sección siguiente)
+curl -s "localhost:8081/api/professionals/202/availability?from=2026-12-01&to=2026-12-07" -H "Authorization: Bearer $TOKEN"
+```
+
+- Una especialidad que no existe es `200` con la lista vacía.
+- `page` desde 0, `size` de 1 a 100 (20 por defecto), `name` hasta 100 caracteres: fuera de rango es `400 VALIDATION_ERROR` y no se llama a atlas.
+- Atlas caído o que rechaza el token: `503 CATALOG_UNAVAILABLE`. Un `404` de atlas en estas rutas también es `503`: atlas tiene la búsqueda apagada (`atlas.search.enabled`, variable `ATLAS_SEARCH_ENDPOINT`).
+- En atlas y en la cátedra la especialidad se llama **categoría**.
+
 ## Disponibilidad
 
 ### Turnos libres: `GET /api/professionals/{professionalId}/availability?from=&to=` (requiere token)
