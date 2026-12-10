@@ -131,6 +131,7 @@ class ReservationQueryApiTest {
                 .andExpect(jsonPath("$.professionalId").value(218))
                 .andExpect(jsonPath("$.professionalFirstName").value("Romina"))
                 .andExpect(jsonPath("$.patientFirstName").value("Juan"))
+                .andExpect(jsonPath("$.phoneRequested").value(true))
                 .andExpect(jsonPath("$.phoneSubmitted").value(false))
                 .andExpect(jsonPath("$.lastRejectionReason").value(nullValue()))
                 .andExpect(jsonPath("$.failureCode").value(nullValue()))
@@ -155,6 +156,32 @@ class ReservationQueryApiTest {
         pedir("/api/reservations/" + rechazada.id(), token).andExpect(jsonPath("$.status").value("WAITING_FOR_PHONE"))
                 .andExpect(jsonPath("$.lastRejectionReason").value("INVALID_PHONE_NUMBER"))
                 .andExpect(jsonPath("$.phoneSubmitted").value(false));
+    }
+
+    @Test
+    void phoneRequestedDiceCuandoSePuedeMandarElTelefono() throws Exception {
+        String token = tokenDe("ana");
+        long ana = idDe("ana");
+        Instant ahora = Instant.now();
+        // La cátedra ya confirmó el hold pero todavía no llegó su pedido por Kafka: mismo estado, todavía no se manda.
+        var sinPedido = reservations.save(reserva(ana, 70, ReservationStatus.HELD)
+                .waitingForPhone(ahora.plusSeconds(600), ahora));
+
+        pedir("/api/reservations/" + sinPedido.id(), token)
+                .andExpect(jsonPath("$.status").value("WAITING_FOR_PHONE"))
+                .andExpect(jsonPath("$.phoneRequested").value(false));
+
+        var pedido = reservations.save(sinPedido.informationRequested("request-event-nuevo", ahora));
+        pedir("/api/reservations/" + pedido.id(), token).andExpect(jsonPath("$.phoneRequested").value(true));
+
+        // Tras un rechazo se puede mandar otro.
+        var rechazado = reservations.save(pedido.phoneSubmitted(ahora).informationRejected("INVALID_PHONE_NUMBER", ahora));
+        pedir("/api/reservations/" + rechazado.id(), token).andExpect(jsonPath("$.phoneRequested").value(true))
+                .andExpect(jsonPath("$.phoneSubmitted").value(false));
+
+        // Con el proceso cerrado ya no se espera nada, aunque el pedido haya existido.
+        reservations.save(rechazado.confirmed(9100, ahora));
+        pedir("/api/reservations/" + rechazado.id(), token).andExpect(jsonPath("$.phoneRequested").value(false));
     }
 
     @Test

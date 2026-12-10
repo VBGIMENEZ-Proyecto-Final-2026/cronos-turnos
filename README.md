@@ -282,16 +282,16 @@ curl -s localhost:8081/api/reservations/6 -H "Authorization: Bearer $TOKEN"
 - **Solo las propias.** El dueño es el del token y no hay ningún parámetro para pedir las de otro. Una reserva ajena y una inexistente dan **exactamente el mismo `404 RESERVATION_NOT_FOUND`**.
 - El listado va **la más reciente primero**, se filtra por `status` (un estado válido) y se pagina: `page` desde 0, `size` de 1 a 100 (20 por defecto). Un parámetro fuera de rango da `400 VALIDATION_ERROR` y nombra el parámetro, sin repetir el valor.
 - **Lee solo la base de cronos**: responde aunque la cátedra o atlas estén caídos. El estado es el último que cronos conoce; el resultado final lo informa la cátedra por Kafka y se ve acá cuando llega.
-- Cada reserva trae `phoneSubmitted` (ya se mandó el teléfono), `lastRejectionReason` (el código con que la cátedra rechazó el último teléfono, por ejemplo `INVALID_PHONE_NUMBER`: el proceso sigue esperando y se puede mandar otro) y `failureCode` (el motivo de un proceso que terminó mal). Son códigos estables, nunca un texto de la cátedra. No se expone el `holdId`, el `reservationProcessId`, el usuario ni el teléfono.
+- Cada reserva trae `phoneRequested` (la cátedra ya pidió el teléfono y el proceso sigue esperándolo: recién entonces se puede mandar; sigue en `true` después de enviarlo y de un rechazo), `phoneSubmitted` (ya se mandó el teléfono), `lastRejectionReason` (el código con que la cátedra rechazó el último teléfono, por ejemplo `INVALID_PHONE_NUMBER`: el proceso sigue esperando y se puede mandar otro) y `failureCode` (el motivo de un proceso que terminó mal). Son códigos estables, nunca un texto de la cátedra. No se expone el `holdId`, el `reservationProcessId`, el usuario ni el teléfono.
 
 ### Responder el pedido de teléfono: `POST /api/reservations/{id}/phone` (requiere token)
 
-La cátedra pide un teléfono por Kafka después de confirmar el hold (enunciado, sección 7, pasos 4 y 5). El usuario lo informa y cronos lo manda.
+La cátedra pide un teléfono por Kafka después de confirmar el hold (enunciado, sección 7, pasos 4 y 5). El usuario lo informa y cronos lo manda. La app muestra el formulario cuando `phoneRequested` es `true` y `phoneSubmitted` es `false`; si lo manda antes, cronos responde `409 PHONE_NOT_REQUESTED`.
 
 ```bash
 curl -s -X POST localhost:8081/api/reservations/6/phone -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"phoneNumber":"+54 9 (261) 555-1234"}'
-# 202 {"id":6,"status":"WAITING_FOR_PHONE",...,"phoneSubmitted":true,...}   (el resultado llega después por Kafka)
+# 202 {"id":6,"status":"WAITING_FOR_PHONE",...,"phoneRequested":true,"phoneSubmitted":true,...}   (el resultado llega después por Kafka)
 ```
 
 - Se valida **como la cátedra**: se quitan espacios, guiones, paréntesis y puntos, y lo que queda tiene que ser `^\+?[0-9]{7,15}$` (`400 INVALID_PHONE_NUMBER`). Se manda el número ya limpio.
