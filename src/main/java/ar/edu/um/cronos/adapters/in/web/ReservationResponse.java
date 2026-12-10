@@ -27,6 +27,7 @@ record ReservationResponse(
         String patientFirstName,
         String patientLastName,
         Instant expiresAt,
+        boolean phoneRequested,
         boolean phoneSubmitted,
         String lastRejectionReason,
         String failureCode,
@@ -36,7 +37,7 @@ record ReservationResponse(
     static ReservationResponse from(Reservation r) {
         return new ReservationResponse(r.id(), r.status(), r.professionalId(), r.professionalFirstName(),
                 r.professionalLastName(), r.date(), r.startTime(), r.endTime(), r.patientFirstName(),
-                r.patientLastName(), r.expiresAt(), r.phoneSubmittedAt() != null, r.lastRejectionReason(),
+                r.patientLastName(), r.expiresAt(), r.phoneRequested(), r.phoneSubmittedAt() != null, r.lastRejectionReason(),
                 r.failureCode(), r.createdAt(), r.updatedAt());
     }
 }

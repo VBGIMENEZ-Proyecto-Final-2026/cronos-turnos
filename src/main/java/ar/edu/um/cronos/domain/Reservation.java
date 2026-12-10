@@ -227,6 +227,14 @@ public record Reservation(
         return "user-" + userId;
     }
 
+    /**
+     * Si la cátedra ya pidió el teléfono y el proceso todavía lo espera: recién entonces se puede mandar. Sigue en
+     * {@code true} después de enviarlo (lo que dice si ya salió es {@code phoneSubmittedAt}) y después de un rechazo.
+     */
+    public boolean phoneRequested() {
+        return status == ReservationStatus.WAITING_FOR_PHONE && requestEventId != null;
+    }
+
     @Override
     public String toString() {
         // Sin los nombres del paciente: un dato personal no tiene por qué llegar a un log por accidente.
