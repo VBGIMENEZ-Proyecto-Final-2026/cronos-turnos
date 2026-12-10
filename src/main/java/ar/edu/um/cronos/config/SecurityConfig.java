@@ -76,6 +76,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
                         .requestMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/account").hasAnyAuthority(ROLE_USER, ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/specialties", "/api/specialties/*/professionals")
+                        .hasAnyAuthority(ROLE_USER, ROLE_ADMIN)
                         .requestMatchers(HttpMethod.GET, "/api/professionals/*/availability")
                         .hasAnyAuthority(ROLE_USER, ROLE_ADMIN)
                         .requestMatchers(HttpMethod.POST, "/api/reservations").hasAnyAuthority(ROLE_USER, ROLE_ADMIN)

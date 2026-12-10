@@ -1,6 +1,7 @@
 package ar.edu.um.cronos.adapters.in.web;
 
 import ar.edu.um.cronos.application.availability.InvalidDateRangeException;
+import ar.edu.um.cronos.application.catalog.InvalidCatalogSearchException;
 import ar.edu.um.cronos.application.port.out.CatalogUnavailableException;
 import ar.edu.um.cronos.application.port.out.CatedraFailure;
 import ar.edu.um.cronos.application.port.out.CatedraRejectedException;
@@ -176,6 +177,17 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> reservaEnCurso(ReservationInProgressException e, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(problem(HttpStatus.CONFLICT, "RESERVATION_IN_PROGRESS", request));
+    }
+
+    /** Un parámetro fuera de rango al buscar médicos: se nombra el parámetro, no se repite el valor. */
+    @ExceptionHandler(InvalidCatalogSearchException.class)
+    ResponseEntity<ProblemDetail> busquedaInvalida(InvalidCatalogSearchException e, HttpServletRequest request) {
+        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", request);
+        problem.setTitle("Method argument not valid");
+        problem.setProperty("message", "error.validation");
+        problem.setProperty("fieldErrors", List.of(Map.of("objectName", "request", "field", e.parameter(),
+                "message", "out of range")));
+        return ResponseEntity.badRequest().body(problem);
     }
 
     /** Una página o un tamaño fuera de rango en el listado de reservas: se nombra el parámetro, no se repite el valor. */
